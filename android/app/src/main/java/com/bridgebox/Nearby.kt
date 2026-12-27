@@ -10,7 +10,9 @@ import java.net.URLEncoder
 import java.util.UUID
 import kotlinx.coroutines.*
 
-data class Device(val name: String, val base: String)
+data class Device(val name: String, val base: String, val id: String? = null) {
+    val host get() = base.substringAfter("//").substringBefore(":")
+}
 
 /** Calls [found] for each laptop announcement until cancelled. */
 suspend fun discover(found: (Device) -> Unit) = withContext(Dispatchers.IO) {
@@ -22,10 +24,12 @@ suspend fun discover(found: (Device) -> Unit) = withContext(Dispatchers.IO) {
         while (isActive) {
             val p = DatagramPacket(buf, buf.size)
             try { s.receive(p) } catch (e: SocketTimeoutException) { continue }
-            val parts = String(p.data, 0, p.length).split("|", limit = 3)
-            if (parts.size != 3 || parts[0] != "BRIDGEBOX1") continue
+            val parts = String(p.data, 0, p.length).split("|", limit = 4)
+            val phone = parts.size == 4 && parts[0] == "BRIDGEBOX2"
+            if (!phone && !(parts.size == 3 && parts[0] == "BRIDGEBOX1")) continue
+            if (phone && parts[3] == Peers.id) continue
             val port = parts[1].toIntOrNull() ?: continue
-            val d = Device(parts[2], "http://${p.address.hostAddress}:$port")
+            val d = Device(parts[2], "http://${p.address.hostAddress}:$port", if (phone) parts[3] else null)
             withContext(Dispatchers.Main) { found(d) }
         }
     }

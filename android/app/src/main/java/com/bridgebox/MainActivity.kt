@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Peers.start(this)
         if (savedInstanceState == null) shared = intent
         setContent {
             val dark = isSystemInDarkTheme()
@@ -110,24 +111,13 @@ class MainActivity : ComponentActivity() {
                 link = chat
                 prefs.edit().putString("link", chat).putString("peer", name).putString("key_$name", chat.substringAfter("?k=")).apply()
             }
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-                Text("Nearby devices", style = MaterialTheme.typography.headlineMedium)
-                Text(waiting.ifEmpty { "Open Bridgebox on your laptop, same Wi-Fi" }, Modifier.padding(vertical = 8.dp))
-                devices.values.forEach { d ->
-                    ElevatedCard(onClick = {
-                        val key = prefs.getString("key_${d.name}", null)
-                        if (key != null) open(d.name, "${d.base}/?k=$key") else scope.launch {
-                            waiting = "Press Accept on ${d.name}"
-                            try { open(d.name, pair(d, Build.MODEL)); waiting = "" }
-                            catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { waiting = "Failed: ${e.message}" }
-                        }
-                    }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(48.dp).clip(Cookie).background(MaterialTheme.colorScheme.primary))
-                            Text(d.name, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLarge)
-                        }
-                    }
+            Home(Cookie, devices.values, waiting, shared?.let(::sharedFiles).orEmpty(), { shared = null }) { d ->
+                val key = prefs.getString("key_${d.name}", null)
+                if (key != null) open(d.name, "${d.base}/?k=$key") else scope.launch {
+                    waiting = "Press Accept on ${d.name}"
+                    try { open(d.name, pair(d, Build.MODEL)); waiting = "" }
+                    catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { waiting = "Failed: ${e.message}" }
                 }
             }
             return
