@@ -27,5 +27,5 @@ Allow Bridgebox through the firewall on private networks only.
 
 GitHub Actions (`.github/workflows/build.yml`) builds the Windows `.exe` and a signed APK on each push.
 The APK needs four repository secrets: `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
-Download both from the run's **Artifacts**. In the app, paste the "Phone" link.
+Download both from the **latest** release. In the app, paste the "Phone" link.
 APKs are not installed silently: Android asks you to confirm.

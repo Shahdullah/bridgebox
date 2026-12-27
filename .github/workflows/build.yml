@@ -1,15 +1,20 @@
 name: build
 on: [push, workflow_dispatch]
 permissions:
-  contents: read
+  contents: write
 jobs:
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - run: cargo build --release
-      - uses: actions/upload-artifact@v4
-        with: { name: bridgebox-windows, path: target/release/bridgebox.exe }
+      - name: Publish to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "Built from main" --target "$GITHUB_SHA" || gh release view latest >/dev/null
+          gh release upload latest target/release/bridgebox.exe --clobber
   android:
     runs-on: ubuntu-latest
     steps:
@@ -29,6 +34,16 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: KEYSTORE_FILE="$RUNNER_TEMP/release.jks" gradle -p android assembleRelease
-      - uses: actions/upload-artifact@v4
-        with: { name: bridgebox-apk, path: android/app/build/outputs/apk/release/app-release.apk }
+        run: |
+          set -o pipefail
+          KEYSTORE_FILE="$RUNNER_TEMP/release.jks" gradle -p android assembleRelease 2>&1 | tee gradle.log || {
+            grep -E -A6 '^e:|What went wrong|error:' gradle.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+      - name: Publish to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "Built from main" --target "$GITHUB_SHA" || gh release view latest >/dev/null
+          gh release upload latest android/app/build/outputs/apk/release/app-release.apk --clobber
