@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Peers.start(this)
         Prefs.load(this)
+        startForegroundService(Intent(this, Keep::class.java))
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         if (savedInstanceState == null && Prefs.autoUpdate) kotlin.concurrent.thread { Updater.check(applicationContext) }
         if (savedInstanceState == null) shared = intent
         setContent {

@@ -22,5 +22,12 @@ Source: "icon.ico"; DestDir: "{app}"
 [Icons]
 Name: "{autoprograms}\Bridgebox"; Filename: "{app}\bridgebox.exe"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
 Name: "{autodesktop}\Bridgebox"; Filename: "{app}\bridgebox.exe"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Tasks: desktop
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var r: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM bridgebox*', '', SW_HIDE, ewWaitUntilTerminated, r);
+  Result := '';
+end;
 [Run]
 Filename: "{app}\bridgebox.exe"; WorkingDir: "{app}"; Flags: postinstall nowait

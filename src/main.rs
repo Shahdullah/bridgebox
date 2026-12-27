@@ -403,7 +403,8 @@ fn main() -> io::Result<()> {
         }
     }
 
-    let dir = PathBuf::from("bridgebox-files");
+    // One fixed data folder, so every copy of the program uses the same key.
+    let dir = std::env::var_os("LOCALAPPDATA").map_or_else(|| PathBuf::from("bridgebox-files"), |p| PathBuf::from(p).join("Bridgebox-data"));
     fs::create_dir_all(&dir)?;
     let app = Arc::new(App {
         token: load_token(&dir)?,

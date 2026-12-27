@@ -16,7 +16,9 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-data class Note(val mine: Boolean, val text: String, val uri: String, val size: Long, val ok: Boolean)
+/** state: 0 moving, 1 done, 2 failed. */
+data class Note(val mine: Boolean, val text: String, val uri: String, val size: Long, val state: Int,
+    val id: String = UUID.randomUUID().toString(), val time: Long = System.currentTimeMillis())
 class Ask(val name: String) { val answer = ArrayBlockingQueue<Boolean>(1) }
 
 /** Phone to phone, straight over Wi-Fi. A token agreed at pairing allows auto receive. */
@@ -24,7 +26,8 @@ object Peers {
     private const val PORT = 53319
     var changes by mutableIntStateOf(0)
     var ask by mutableStateOf<Ask?>(null)
-    var progress by mutableStateOf<Float?>(null)
+    val progress = mutableStateMapOf<String, Float>()
+    val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private var started = false
     private lateinit var app: Context
     private val prefs get() = app.getSharedPreferences("peers", Context.MODE_PRIVATE)
@@ -38,21 +41,31 @@ object Peers {
     fun forgetAll() { paired().forEach { prefs.edit().remove("t_${it.first}").remove("n_${it.first}").apply() }; changes++ }
 
     @Synchronized
-    private fun log(peer: String, n: Note) {
-        File(app.filesDir, "chat_$peer").appendText(JSONObject().put("m", n.mine).put("t", n.text).put("u", n.uri).put("s", n.size).put("ok", n.ok).toString() + "\n")
-        changes++
-    }
     fun history(peer: String): List<Note> = File(app.filesDir, "chat_$peer").takeIf { it.exists() }?.readLines()?.map {
         val o = JSONObject(it)
-        Note(o.getBoolean("m"), o.getString("t"), o.getString("u"), o.getLong("s"), o.getBoolean("ok"))
+        Note(o.getBoolean("m"), o.getString("t"), o.getString("u"), o.getLong("s"), o.optInt("st", 1),
+            o.optString("id").ifEmpty { it.hashCode().toString() }, o.optLong("at"))
     }.orEmpty()
+
+    @Synchronized
+    fun edit(peer: String, change: (List<Note>) -> List<Note>) {
+        File(app.filesDir, "chat_$peer").writeText(change(history(peer)).joinToString("") { n ->
+            JSONObject().put("m", n.mine).put("t", n.text).put("u", n.uri).put("s", n.size).put("st", n.state).put("id", n.id).put("at", n.time).toString() + "\n"
+        })
+        changes++
+    }
+    private fun log(peer: String, n: Note) = edit(peer) { it + n }
+    private fun finish(peer: String, n: Note, ok: Boolean) {
+        progress.remove(n.id)
+        edit(peer) { l -> l.map { if (it.id == n.id) it.copy(state = if (ok) 1 else 2) else it } }
+    }
 
     fun start(context: Context) {
         app = context.applicationContext
         if (started) return
         started = true
         thread(isDaemon = true) {
-            val server = runCatching { ServerSocket(PORT) }.getOrNull() ?: return@thread
+            val server = runCatching { ServerSocket().apply { receiveBufferSize = 2 * 1024 * 1024; bind(InetSocketAddress(PORT)) } }.getOrNull() ?: return@thread
             while (true) { val s = server.accept(); thread { runCatching { s.use(::serve) } } }
         }
         thread(isDaemon = true) {
@@ -89,7 +102,7 @@ object Peers {
             return
         }
         if (prefs.getString("t_$peer", null) != token) { out.writeBoolean(false); return }
-        if (kind == "text") log(peer, Note(false, text, "", 0, true))
+        if (kind == "text") log(peer, Note(false, text, "", 0, 1))
         else {
             val safe = File(text).name
             val values = ContentValues().apply {
@@ -97,37 +110,42 @@ object Peers {
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Bridgebox")
             }
             val target = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Cannot save")
+            val n = Note(false, safe, target.toString(), size, 0)
+            log(peer, n)
             try {
-                app.contentResolver.openOutputStream(target)!!.use { copy(input, it, size) }
+                app.contentResolver.openOutputStream(target)!!.use { copy(input, it, size, n.id) }
             } catch (e: Exception) {
                 app.contentResolver.delete(target, null, null)
+                finish(peer, n, false)
                 throw e
             }
-            log(peer, Note(false, safe, target.toString(), size, true))
+            finish(peer, n, true)
         }
         out.writeBoolean(true)
     }
 
-    private fun copy(from: InputStream, to: OutputStream, size: Long) {
-        val buf = ByteArray(256 * 1024)
+    private fun copy(from: InputStream, to: OutputStream, size: Long, note: String) {
+        var shown = 0L
+        val buf = ByteArray(1024 * 1024)
         var left = size
         while (left > 0) {
             val n = from.read(buf, 0, minOf(left, buf.size.toLong()).toInt())
             if (n < 0) throw EOFException()
             to.write(buf, 0, n)
             left -= n
-            progress = 1f - left.toFloat() / size
+            val now = System.currentTimeMillis()
+            if (now - shown > 150) { shown = now; progress[note] = 1f - left.toFloat() / size }
         }
-        progress = null
     }
 
-    private fun talk(host: String, token: String, kind: String, text: String, size: Long, body: InputStream?): Boolean = Socket().use { s ->
+    private fun talk(host: String, token: String, kind: String, text: String, size: Long, body: InputStream?, note: String = ""): Boolean = Socket().use { s ->
+        s.sendBufferSize = 2 * 1024 * 1024
         s.connect(InetSocketAddress(host, PORT), 5000)
         s.soTimeout = 70000
         val out = DataOutputStream(BufferedOutputStream(s.getOutputStream()))
         listOf(id, name, token, kind, text).forEach(out::writeUTF)
         out.writeLong(size)
-        body?.let { copy(it, out, size) }
+        body?.let { copy(it, out, size, note) }
         out.flush()
         DataInputStream(s.getInputStream()).readBoolean()
     }
@@ -140,23 +158,26 @@ object Peers {
     }
 
     fun sendText(peer: String, host: String?, text: String) {
-        val t = text.take(16000)
-        val ok = host != null && runCatching { talk(host, prefs.getString("t_$peer", "")!!, "text", t, 0, null) }.getOrDefault(false)
-        log(peer, Note(true, t, "", 0, ok))
+        val n = Note(true, text.take(16000), "", 0, 0)
+        log(peer, n)
+        finish(peer, n, host != null && runCatching { talk(host, prefs.getString("t_$peer", "")!!, "text", n.text, 0, null) }.getOrDefault(false))
     }
 
     fun sendFile(peer: String, host: String?, uri: Uri) {
         var file = "file"
         var size = -1L
-        val ok = runCatching {
+        runCatching {
             app.contentResolver.query(uri, null, null, null, null)!!.use {
                 it.moveToFirst()
                 file = it.getString(it.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
                 size = it.getLong(it.getColumnIndexOrThrow(OpenableColumns.SIZE))
             }
-            app.contentResolver.openInputStream(uri)!!.use { talk(host!!, prefs.getString("t_$peer", "")!!, "file", file, size, it) }
-        }.getOrDefault(false)
-        progress = null
-        log(peer, Note(true, file, uri.toString(), size, ok))
+        }
+        val n = Note(true, file, uri.toString(), size, 0)
+        progress[n.id] = 0f
+        log(peer, n)
+        finish(peer, n, runCatching {
+            app.contentResolver.openInputStream(uri)!!.use { talk(host!!, prefs.getString("t_$peer", "")!!, "file", file, size, it, n.id) }
+        }.getOrDefault(false))
     }
 }

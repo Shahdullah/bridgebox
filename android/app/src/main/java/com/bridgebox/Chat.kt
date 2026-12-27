@@ -1,0 +1,135 @@
+package com.bridgebox
+
+import android.content.Intent
+import android.net.Uri
+import android.util.Size
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.*
+import kotlin.math.sin
+
+/** Material 3 wavy progress: a moving wave for the part done, a flat line for the rest. */
+@Composable
+private fun Wavy(progress: Float) {
+    val phase = if (Prefs.calm) 0f else rememberInfiniteTransition(label = "w").animateFloat(0f, 6.283f,
+        infiniteRepeatable(tween(900, easing = LinearEasing)), label = "p").value
+    val on = MaterialTheme.colorScheme.primary
+    val off = MaterialTheme.colorScheme.outlineVariant
+    Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(14.dp)) {
+        val end = size.width * progress.coerceIn(0f, 1f)
+        val mid = size.height / 2
+        val path = Path().apply {
+            moveTo(0f, mid + sin(-phase) * 4.dp.toPx())
+            var x = 0f
+            while (x < end) { x += 4f; lineTo(x, mid + sin(x / 7.dp.toPx() - phase) * 4.dp.toPx()) }
+        }
+        drawPath(path, on, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+        if (end < size.width - 12f) drawLine(off, Offset(end + 12f, mid), Offset(size.width, mid), 4.dp.toPx(), StrokeCap.Round)
+    }
+}
+
+@Composable
+private fun Preview(uri: String) {
+    val context = LocalContext.current
+    val image by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) { runCatching { context.contentResolver.loadThumbnail(Uri.parse(uri), Size(700, 700), null) }.getOrNull() }
+    }
+    image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(18.dp)), contentScale = ContentScale.Crop) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Unit, back: () -> Unit) {
+    BackHandler(onBack = back)
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("") }
+    var doomed by remember { mutableStateOf<Note?>(null) }
+    var clear by remember { mutableStateOf(false) }
+    fun send(files: List<Uri>) = Peers.work.launch { files.forEach { Peers.sendFile(peer, host, it) } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { send(it) }
+    LaunchedEffect(shared) { if (shared.isNotEmpty()) { send(shared); onShared() } }
+    val changes = Peers.changes
+    val notes = remember(changes) { Peers.history(peer).asReversed() }
+    val name = Peers.paired().firstOrNull { it.first == peer }?.second ?: "Phone"
+
+    if (doomed != null || clear) AlertDialog(onDismissRequest = { doomed = null; clear = false },
+        title = { Text(if (clear) "Clear this chat?" else "Delete for me?") }, text = { Text("Saved files stay on the phone.") },
+        confirmButton = { Button({ if (clear) Peers.edit(peer) { emptyList() } else doomed?.let { d -> Peers.edit(peer) { l -> l.filter { it.id != d.id } } }; doomed = null; clear = false }) { Text("Delete") } },
+        dismissButton = { TextButton({ doomed = null; clear = false }) { Text("Cancel") } })
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(back) { Icon(Icons.Rounded.ArrowBack, "Back") }
+            Icon(Icons.Rounded.PhoneAndroid, null, Modifier.padding(end = 12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleLarge)
+                Text(if (host != null) "Connected on Wi-Fi" else "Offline", style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton({ clear = true }) { Icon(Icons.Rounded.DeleteSweep, "Clear chat") }
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(notes, key = { it.id }) { n ->
+                val apk = n.text.endsWith(".apk", true)
+                val progress = Peers.progress[n.id]
+                fun open() {
+                    if (n.uri.isEmpty()) return
+                    val uri = Uri.parse(n.uri)
+                    val type = if (apk) "application/vnd.android.package-archive" else context.contentResolver.getType(uri) ?: "*/*"
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                }
+                Box(Modifier.fillMaxWidth(), if (n.mine) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.widthIn(max = 290.dp),
+                        color = if (n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                        Column(Modifier.combinedClickable(onClick = ::open, onLongClick = { doomed = n }).padding(12.dp)) {
+                            if (n.uri.isNotEmpty()) {
+                                Preview(n.uri)
+                                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(if (apk) Icons.Rounded.Android else Icons.Rounded.InsertDriveFile, null, Modifier.padding(end = 8.dp))
+                                    Text("${n.text}\n${"%.1f".format(n.size / 1048576.0)} MB")
+                                }
+                            } else Text(n.text)
+                            if (progress != null) Wavy(progress)
+                            if (apk && !n.mine && n.state == 1) Button(::open, Modifier.fillMaxWidth()) { Text("Install") }
+                            val failed = n.state == 2 || (n.state == 0 && progress == null)
+                            if (failed && n.mine) TextButton({
+                                Peers.edit(peer) { l -> l.filter { it.id != n.id } }
+                                if (n.uri.isEmpty()) Peers.work.launch { Peers.sendText(peer, host, n.text) } else send(listOf(Uri.parse(n.uri)))
+                            }) { Text("Not sent · Retry") }
+                            val state = if (progress != null) "${(progress * 100).toInt()}% · " else if (failed) "Failed · " else if (n.mine) "✓ " else ""
+                            Text(state + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(n.time)), Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+        Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+            FilledTonalIconButton({ pick.launch(arrayOf("*/*")) }) { Icon(Icons.Rounded.Add, "Attach") }
+            OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Message") }, shape = RoundedCornerShape(28.dp), maxLines = 4)
+            FilledIconButton({ val t = text; text = ""; Peers.work.launch { Peers.sendText(peer, host, t) } }, enabled = text.isNotBlank()) { Icon(Icons.Rounded.Send, "Send") }
+        }
+    }
+}
