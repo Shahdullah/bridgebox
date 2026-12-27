@@ -47,13 +47,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Peers.start(this)
+        Prefs.load(this)
+        if (savedInstanceState == null && Prefs.autoUpdate) kotlin.concurrent.thread { Updater.check(applicationContext) }
         if (savedInstanceState == null) shared = intent
         setContent {
-            val dark = isSystemInDarkTheme()
-            val colors = if (Build.VERSION.SDK_INT >= 31) {
-                if (dark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
-            } else if (dark) darkColorScheme() else lightColorScheme()
-            MaterialTheme(colors) { Surface(Modifier.fillMaxSize()) { App() } }
+            Theme {
+                Surface(Modifier.fillMaxSize()) { App() }
+                Peers.ask?.let { q ->
+                    AlertDialog(onDismissRequest = { q.answer.offer(false) }, title = { Text("Pair with ${q.name}?") },
+                        text = { Text("Paired devices send to you without asking again.") },
+                        confirmButton = { Button({ q.answer.offer(true) }) { Text("Accept") } },
+                        dismissButton = { TextButton({ q.answer.offer(false) }) { Text("Decline") } })
+                }
+            }
         }
     }
 
@@ -124,10 +130,15 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(link) {
+            var seen: Set<String>? = null
             while (true) {
                 try {
                     messages = withContext(Dispatchers.IO) { Laptop(link).messages() }
                     status = "Connected"
+                    val incoming = messages.filter { it.file && !it.mine }
+                    val fresh = seen?.let { old -> incoming.filter { it.body !in old } }.orEmpty()
+                    seen = incoming.map { it.body }.toSet()
+                    if (Prefs.auto) fresh.forEach { f -> run { it.receive(context, f) } }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

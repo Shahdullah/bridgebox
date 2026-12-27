@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bridgebox</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%234F378B'/><path d='M10 46C16 14 48 14 54 46M8 46H56M22 28V46M42 28V46' stroke='%23EADDFF' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#141218;color:#e6e0e9;font:15px Roboto,system-ui,sans-serif}
@@ -140,7 +141,14 @@ if (from === 'laptop') {
     const p = await (await fetch(url('/pending'))).json();
     if (JSON.stringify(p) === last) return;
     last = JSON.stringify(p);
-    $('bar').replaceChildren(...p.map(([id, name]) => btn('Accept ' + name, () => fetch(url('/accept', {id}), {method: 'POST'}))),
+    document.querySelector('dialog')?.remove();
+    if (p.length) {
+      const [id, name] = p[0], d = document.createElement('dialog');
+      d.style.cssText = 'background:#2b2930;color:#e6e0e9;border:0;border-radius:28px;padding:24px;text-align:center';
+      d.append('Pair with ' + name + '?', document.createElement('br'), btn('Accept', () => { fetch(url('/accept', {id}), {method: 'POST'}); d.remove(); }), btn('Later', () => d.remove()));
+      document.body.append(d); d.showModal();
+    }
+    $('bar').replaceChildren(
       btn('Browser link', async () => prompt('Open this on a device without the app', await (await fetch(url('/link'))).text())),
       btn('Quit', () => fetch(url('/quit'), {method: 'POST'})));
   }, 1500);
