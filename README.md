@@ -10,8 +10,8 @@ Install Rust from https://rustup.rs, then in this folder:
 
 `--watch` is optional. New builds appear in the chat by themselves.
 
-1. Open the "Laptop" link on the laptop.
-2. Open the "Phone" link on the phone (same Wi-Fi or hotspot).
+1. Run bridgebox; its window opens. Allow it on private networks.
+2. Open the phone app, tap the laptop, press Accept on the laptop. No app: use "Browser link".
 
 Allow Bridgebox through the firewall on private networks only.
 

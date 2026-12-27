@@ -74,7 +74,9 @@ class MainActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         val prefs = remember { context.getSharedPreferences("bridgebox", MODE_PRIVATE) }
         var link by remember { mutableStateOf(prefs.getString("link", "")!!) }
-        var draft by remember { mutableStateOf("") }
+        var peer by remember { mutableStateOf(prefs.getString("peer", "Laptop")!!) }
+        val devices = remember { mutableStateMapOf<String, Device>() }
+        var waiting by remember { mutableStateOf("") }
         var text by remember { mutableStateOf("") }
         var search by remember { mutableStateOf("") }
         var status by remember { mutableStateOf("Connecting…") }
@@ -98,17 +100,35 @@ class MainActivity : ComponentActivity() {
         }
 
         if (link.isEmpty()) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Box(Modifier.size(96.dp).clip(Cookie).background(MaterialTheme.colorScheme.primary))
-                Spacer(Modifier.height(24.dp))
-                Text("Pair with your laptop", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(draft, { draft = it }, Modifier.fillMaxWidth(), label = { Text("Paste the Phone link") })
-                Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = { link = draft.trim(); prefs.edit().putString("link", link).apply() },
-                    enabled = draft.trim().startsWith("http://") && "k=" in draft,
-                ) { Text("Connect") }
+            LaunchedEffect(Unit) {
+                val wifi = context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                val lock = wifi.createMulticastLock("bridgebox").apply { acquire() }
+                try { discover { devices[it.name] = it } } finally { lock.release() }
+            }
+            fun open(name: String, chat: String) {
+                peer = name
+                link = chat
+                prefs.edit().putString("link", chat).putString("peer", name).putString("key_$name", chat.substringAfter("?k=")).apply()
+            }
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
+                Text("Nearby devices", style = MaterialTheme.typography.headlineMedium)
+                Text(waiting.ifEmpty { "Open Bridgebox on your laptop, same Wi-Fi" }, Modifier.padding(vertical = 8.dp))
+                devices.values.forEach { d ->
+                    ElevatedCard(onClick = {
+                        val key = prefs.getString("key_${d.name}", null)
+                        if (key != null) open(d.name, "${d.base}/?k=$key") else scope.launch {
+                            waiting = "Press Accept on ${d.name}"
+                            try { open(d.name, pair(d, Build.MODEL)); waiting = "" }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { waiting = "Failed: ${e.message}" }
+                        }
+                    }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(48.dp).clip(Cookie).background(MaterialTheme.colorScheme.primary))
+                            Text(d.name, Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
             }
             return
         }
@@ -151,10 +171,10 @@ class MainActivity : ComponentActivity() {
                 Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(44.dp).rotate(if (busy) spin else 0f).clip(Cookie).background(MaterialTheme.colorScheme.primary))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("My Laptop", style = MaterialTheme.typography.titleLarge)
+                        Text(peer, style = MaterialTheme.typography.titleLarge)
                         Text(status, style = MaterialTheme.typography.bodySmall)
                     }
-                    TextButton({ prefs.edit().remove("link").apply(); link = ""; messages = emptyList() }) { Text("Unpair") }
+                    TextButton({ prefs.edit().remove("link").apply(); link = ""; messages = emptyList() }) { Text("Devices") }
                 }
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text("Search") }, shape = RoundedCornerShape(28.dp))

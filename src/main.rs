@@ -1,4 +1,5 @@
 //! Bridgebox v0.1: a local chat between your laptop and phone. Std only.
+#![cfg_attr(windows, windows_subsystem = "windows")]
 use std::collections::hash_map::RandomState;
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
@@ -27,6 +28,8 @@ struct App {
     dir: PathBuf,
     msgs: Mutex<Vec<Msg>>,
     seq: AtomicU64,
+    /// Pairing requests: id -> (device name, accepted).
+    pairs: Mutex<std::collections::HashMap<String, (String, bool)>>,
 }
 
 fn now() -> u64 {
@@ -203,12 +206,51 @@ fn handle(app: &App, mut s: TcpStream) -> io::Result<()> {
     let mut parts = first.split_whitespace();
     let method = parts.next().unwrap_or("");
     let (path, query) = parts.next().unwrap_or("").split_once('?').unwrap_or(("", ""));
+    // A new phone asks to pair. It gets the key only after Accept on the laptop.
+    if (method, path) == ("GET", "/pair") {
+        let id = param(query, "id").unwrap_or_default();
+        let name: String = param(query, "name").unwrap_or_default().chars().take(40).collect();
+        if id.len() < 32 {
+            return reply(&mut s, "400 Bad Request", "text/plain", b"bad id");
+        }
+        let mut pairs = app.pairs.lock().unwrap();
+        return match pairs.get(&id) {
+            Some((_, true)) => {
+                pairs.remove(&id);
+                reply(&mut s, "200 OK", "text/plain", app.token.as_bytes())
+            }
+            found => {
+                if found.is_none() && pairs.len() < 10 {
+                    pairs.insert(id, (name, false));
+                }
+                reply(&mut s, "202 Accepted", "text/plain", b"waiting")
+            }
+        };
+    }
+    let local = s.peer_addr()?.ip().is_loopback();
     if param(query, "k").as_deref() != Some(app.token.as_str()) {
         return reply(&mut s, "403 Forbidden", "text/plain", b"Open the link shown on the laptop.");
     }
     let from = if param(query, "from").as_deref() == Some("laptop") { "laptop" } else { "phone" };
 
     match (method, path) {
+        ("GET", "/pending") if local => {
+            let pairs = app.pairs.lock().unwrap();
+            let list: Vec<String> = pairs.iter().filter(|(_, p)| !p.1).map(|(id, p)| format!("[{},{}]", quote(id), quote(&p.0))).collect();
+            reply(&mut s, "200 OK", "application/json", format!("[{}]", list.join(",")).as_bytes())
+        }
+        ("POST", "/accept") if local => {
+            if let Some(p) = app.pairs.lock().unwrap().get_mut(&param(query, "id").unwrap_or_default()) {
+                p.1 = true;
+            }
+            reply(&mut s, "200 OK", "text/plain", b"ok")
+        }
+        ("GET", "/link") if local => {
+            let ip = lan_ip().unwrap_or_else(|| "LAPTOP-IP".into());
+            let link = format!("http://{ip}:{}/?k={}", s.local_addr()?.port(), app.token);
+            reply(&mut s, "200 OK", "text/plain", link.as_bytes())
+        }
+        ("POST", "/quit") if local => std::process::exit(0),
         ("GET", "/") => reply(&mut s, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
         ("GET", "/messages") => reply(&mut s, "200 OK", "application/json", app.json().as_bytes()),
         ("GET", "/file") => {
@@ -323,15 +365,39 @@ fn lan_ip() -> Option<String> {
     Some(s.local_addr().ok()?.ip().to_string())
 }
 
+/// Tells phones on this network that the laptop is here. Carries no key.
+fn announce(port: u16) {
+    let name = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "Laptop".into());
+    let msg = format!("BRIDGEBOX1|{port}|{name}");
+    loop {
+        let ip = lan_ip().unwrap_or_else(|| "0.0.0.0".into());
+        if let Ok(u) = UdpSocket::bind((ip.as_str(), 0)) {
+            let _ = u.set_broadcast(true);
+            let _ = u.send_to(msg.as_bytes(), "255.255.255.255:53318");
+        }
+        thread::sleep(Duration::from_secs(2));
+    }
+}
+
+/// Opens the chat as its own window (Edge app mode on Windows).
+fn open_window(url: &str) {
+    use std::process::Command;
+    if cfg!(windows) {
+        let _ = Command::new("cmd").args(["/C", "start", "", "msedge", &format!("--app={url}").replace('&', "^&")]).spawn();
+    } else {
+        let _ = Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
 fn main() -> io::Result<()> {
     let mut args = std::env::args().skip(1);
-    let (mut folder, mut port) = (None, 8000u16);
+    let (mut folder, mut port) = (None, 53318u16);
     while let Some(a) = args.next() {
         match a.as_str() {
             "--watch" => folder = args.next().map(PathBuf::from),
             "--port" => port = args.next().and_then(|p| p.parse().ok()).unwrap_or(port),
             _ => {
-                println!("usage: bridgebox [--watch APK_FOLDER] [--port 8000]");
+                println!("usage: bridgebox [--watch APK_FOLDER] [--port 53318]");
                 return Ok(());
             }
         }
@@ -343,15 +409,16 @@ fn main() -> io::Result<()> {
         token: load_token(&dir)?,
         msgs: Mutex::new(load_history(&dir)),
         seq: AtomicU64::new(0),
+        pairs: Default::default(),
         dir,
     });
-    let listener = TcpListener::bind(("0.0.0.0", port))?;
-
-    println!("Laptop: http://localhost:{port}/?k={}&from=laptop", app.token);
-    match lan_ip() {
-        Some(ip) => println!("Phone:  http://{ip}:{port}/?k={}", app.token),
-        None => println!("Phone:  connect to a network, then use http://LAPTOP-IP:{port}/?k={}", app.token),
-    }
+    let url = |t: &str| format!("http://127.0.0.1:{port}/?k={t}&from=laptop");
+    let Ok(listener) = TcpListener::bind(("0.0.0.0", port)) else {
+        open_window(&url(&app.token)); // already running
+        return Ok(());
+    };
+    open_window(&url(&app.token));
+    thread::spawn(move || announce(port));
 
     if let Some(f) = folder {
         println!("Watching {} for new APKs", f.display());

@@ -32,6 +32,7 @@ button{height:52px;min-width:52px;cursor:pointer}
   <div><b id="peer"></b><div id="state">Connecting…</div></div>
   <input id="search" placeholder="Search" aria-label="Search">
 </header>
+<div id="bar"></div>
 <div id="list"></div>
 <footer>
   <button id="attach" aria-label="Attach files">+</button>
@@ -132,6 +133,18 @@ $('search').oninput = () => draw(true);
 ondragover = e => e.preventDefault();
 ondrop = e => { e.preventDefault(); sendFiles(e.dataTransfer.files); };
 
+if (from === 'laptop') {
+  const btn = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'margin:8px;padding:0 16px'; b.onclick = run; return b; };
+  let last = '';
+  setInterval(async () => {
+    const p = await (await fetch(url('/pending'))).json();
+    if (JSON.stringify(p) === last) return;
+    last = JSON.stringify(p);
+    $('bar').replaceChildren(...p.map(([id, name]) => btn('Accept ' + name, () => fetch(url('/accept', {id}), {method: 'POST'}))),
+      btn('Browser link', async () => prompt('Open this on a device without the app', await (await fetch(url('/link'))).text())),
+      btn('Quit', () => fetch(url('/quit'), {method: 'POST'})));
+  }, 1500);
+}
 (async function loop() { await refresh(); setTimeout(loop, 1500); })();
 </script>
 </body>
