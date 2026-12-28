@@ -27,6 +27,7 @@ object Peers {
     var changes by mutableIntStateOf(0)
     var ask by mutableStateOf<Ask?>(null)
     val progress = mutableStateMapOf<String, Float>()
+    val timer = mutableStateMapOf<String, String>()
     val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     private var started = false
     private lateinit var app: Context
@@ -126,6 +127,7 @@ object Peers {
 
     private fun copy(from: InputStream, to: OutputStream, size: Long, note: String) {
         var shown = 0L
+        val start = System.currentTimeMillis()
         val buf = ByteArray(1024 * 1024)
         var left = size
         while (left > 0) {
@@ -134,7 +136,12 @@ object Peers {
             to.write(buf, 0, n)
             left -= n
             val now = System.currentTimeMillis()
-            if (now - shown > 150) { shown = now; progress[note] = 1f - left.toFloat() / size }
+            if (now - shown > 150) { shown = now; progress[note] = 1f - left.toFloat() / size
+                val secs = maxOf(now - start, 1) / 1000.0
+                val speed = maxOf((size - left) / secs, 1.0)
+                val eta = (left / speed).toLong()
+                timer[note] = "%.1f MB/s · %d:%02d left".format(speed / 1048576, eta / 60, eta % 60)
+            }
         }
     }
 

@@ -1,159 +1,90 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bridgebox</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%234F378B'/><path d='M10 46C16 14 48 14 54 46M8 46H56M22 28V46M42 28V46' stroke='%23EADDFF' stroke-width='6' fill='none' stroke-linecap='round'/></svg>">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bridgebox</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='20' fill='%23D0BCFF'/><path d='M16 18h32v22H16zM10 48h44' stroke='%23381E72' stroke-width='5' fill='none' stroke-linecap='round'/></svg>">
 <style>
-*{box-sizing:border-box}
-body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#141218;color:#e6e0e9;font:15px Roboto,system-ui,sans-serif}
-header{display:flex;gap:12px;align-items:center;padding:14px 16px;background:#211f26}
-header b{font-size:18px}
-#state{font-size:13px;color:#a8dab5}
-#search{margin-left:auto;width:40%;height:40px}
-#list{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
-.m{max-width:80%;padding:12px 16px;border-radius:24px 24px 24px 6px;background:#2b2930;white-space:pre-wrap;overflow-wrap:anywhere}
-.me{align-self:flex-end;background:#4a4458;border-radius:24px 24px 6px 24px}
-.m:not(.me){align-self:flex-start}
-.m a{display:block;margin-top:10px;padding:12px;text-align:center;border-radius:24px;background:#d0bcff;color:#381e72;font-weight:700;text-decoration:none}
-small{display:block;color:#cac4d0;margin-top:4px}
-footer{display:flex;gap:10px;padding:12px 12px 18px}
-input,textarea,button{font:inherit;border:0;color:#e6e0e9;background:#2b2930;border-radius:26px}
-input{padding:0 16px}
-textarea{flex:1;min-width:0;height:52px;padding:15px 18px;resize:none}
-button{height:52px;min-width:52px;cursor:pointer}
-#send{background:#d0bcff;color:#381e72;border-radius:18px;font-weight:700;padding:0 16px;transition:border-radius .2s,transform .2s}
-#send:active{border-radius:26px;transform:scale(.92)}
-</style>
-</head>
-<body>
-<header>
-  <svg width="40" height="40" viewBox="0 0 100 100" aria-hidden="true"><path id="cookie" fill="#d0bcff"/></svg>
-  <div><b id="peer"></b><div id="state">Connecting…</div></div>
-  <input id="search" placeholder="Search" aria-label="Search">
-</header>
-<div id="bar"></div>
-<div id="list"></div>
-<footer>
-  <button id="attach" aria-label="Attach files">+</button>
-  <input id="files" type="file" multiple hidden>
-  <textarea id="text" placeholder="Message" aria-label="Message"></textarea>
-  <button id="send">Send</button>
-</footer>
+:root{--bg:#141218;--c:#211f26;--h:#2b2930;--me:#4f378b;--fg:#e6e0e9;--p:#d0bcff;--on:#381e72;--sp:cubic-bezier(.34,1.56,.64,1)}
+:root.light{--bg:#fef7ff;--c:#f3edf7;--h:#ece6f0;--me:#eaddff;--fg:#1d1b20;--p:#6750a4;--on:#fff}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;background:var(--bg);color:var(--fg);font:15px Roboto,"Segoe UI",sans-serif}
+button,input,textarea{font:inherit;color:inherit;border:0;background:var(--h);border-radius:28px}
+button{cursor:pointer;min-height:52px;padding:0 20px;font-weight:700;transition:.3s var(--sp)}button:hover{border-radius:16px}button:active{transform:scale(.92)}
+.p{background:var(--p);color:var(--on)}
+nav{width:220px;background:var(--c);padding:20px 14px;display:flex;flex-direction:column;gap:10px;border-radius:0 32px 32px 0}nav h1{margin:0 8px 16px;font-size:28px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;padding:0 18px}
+header{display:flex;gap:14px;align-items:center;padding:14px 0}header b{font-size:22px}#state{font-size:13px;opacity:.75}#search{margin-left:auto;height:44px;padding:0 18px;width:34%}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.m{position:relative;align-self:flex-start;max-width:min(70%,460px);padding:12px 16px;border-radius:24px 24px 24px 8px;background:var(--h);white-space:pre-wrap;overflow-wrap:anywhere;animation:in .4s var(--sp)}
+.me{align-self:flex-end;background:var(--me);border-radius:24px 24px 8px 24px}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.94)}}
+.m img,.m video{display:block;max-width:100%;max-height:260px;border-radius:16px;margin-bottom:8px}
+.m small{display:block;text-align:right;opacity:.7;font-size:11px}.m a{display:block;margin:8px 0 4px;padding:11px;text-align:center;border-radius:24px;background:var(--p);color:var(--on);font-weight:700;text-decoration:none}
+.x{display:none;position:absolute;top:2px;right:2px;min-height:28px;padding:0 9px}.m:hover .x{display:block}
+.day{align-self:center;background:var(--c);border-radius:12px;padding:4px 12px;font-size:12px}
+footer{display:flex;gap:10px;padding:10px 0 18px}textarea{flex:1;min-width:0;height:54px;padding:16px 20px;resize:none}
+svg.wave{display:block;width:260px;height:16px;margin:6px 0}.wave path{stroke:var(--p);stroke-width:4;fill:none;stroke-linecap:round;animation:w .8s linear infinite}@keyframes w{to{transform:translateX(-24px)}}
+.spin{width:150px;height:150px;fill:var(--p);animation:r 12s linear infinite;margin:auto}@keyframes r{to{transform:rotate(360deg)}}
+.empty{margin:auto;text-align:center}body.drag main{outline:3px dashed var(--p);outline-offset:-10px;border-radius:28px}
+body.calm *{animation:none!important;transition:none!important}
+</style></head><body>
+<nav><h1>Bridgebox</h1><button class="p" id="attach">Send files</button><button id="theme">Light / dark</button><button id="calm">Animations</button><button id="link" hidden>Receive via link</button><button id="quit" hidden>Quit</button></nav>
+<main><header><div><b id="peer"></b><div id="state">Connecting…</div></div><input id="search" placeholder="Search"></header>
+<div id="list"></div><div id="sending"></div>
+<footer><button id="plus">+</button><input id="files" type="file" multiple hidden><textarea id="text" placeholder="Message"></textarea><button class="p" id="send">➤</button></footer></main>
 <script>
-const q = new URLSearchParams(location.search);
-const k = q.get('k'), from = q.get('from') === 'laptop' ? 'laptop' : 'phone';
-const $ = id => document.getElementById(id);
-const url = (path, extra = {}) => path + '?' + new URLSearchParams({k, from, ...extra});
-$('peer').textContent = from === 'laptop' ? 'My Phone' : 'My Laptop';
-
-let d = '';
-for (let i = 0; i < 180; i++) {
-  const t = i * Math.PI / 90, r = 46 * (1 + .07 * Math.cos(9 * t)) / 1.07;
-  d += (i ? 'L' : 'M') + (50 + r * Math.sin(t)).toFixed(1) + ' ' + (50 - r * Math.cos(t)).toFixed(1);
-}
-$('cookie').setAttribute('d', d + 'Z');
-
-let all = [], shown = '', busy = '';
-const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
-
-function draw(force) {
-  const find = $('search').value.toLowerCase();
-  const key = JSON.stringify(all) + find;
-  if (!force && key === shown) return;
-  shown = key;
-  const list = $('list');
-  list.replaceChildren(...all.filter(m => m.body.toLowerCase().includes(find)).map(m => {
-    const box = document.createElement('div');
-    box.className = 'm' + (m.from === from ? ' me' : '');
-    const name = m.file ? m.body.split('-').slice(2).join('-') : m.body;
-    box.append(name);
-    const info = document.createElement('small');
-    info.textContent = (m.file ? size(m.size) + ' · ' : '') +
-      new Date(m.time * 1000).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
-    box.append(info);
-    if (m.file) {
-      const a = document.createElement('a');
-      a.href = url('/file', {name: m.body});
-      a.textContent = /\.apk$/i.test(name) && from === 'phone' ? 'Download and install' : 'Download';
-      box.append(a);
-    }
-    return box;
-  }));
-  list.scrollTop = list.scrollHeight;
-}
-
-async function refresh() {
-  try {
-    const r = await fetch(url('/messages'));
-    if (!r.ok) throw 0;
-    all = await r.json();
-    $('state').textContent = busy || 'Connected';
-    draw();
-  } catch {
-    $('state').textContent = 'Offline. Check the laptop and Wi-Fi';
+const q=new URLSearchParams(location.search),k=q.get('k'),from=q.get('from')==='laptop'?'laptop':'phone',$=i=>document.getElementById(i);
+const url=(p,e={})=>p+'?'+new URLSearchParams({k,from,...e});
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+$('peer').textContent=from==='laptop'?'My Phone':'My Laptop';
+for(const c of ['light','calm']){try{document.documentElement.classList.toggle(c,c==='light'&&localStorage.light==='1');document.body.classList.toggle('calm',localStorage.calm==='1')}catch{}}
+$('theme').onclick=()=>{const on=document.documentElement.classList.toggle('light');try{localStorage.light=+on}catch{}};
+$('calm').onclick=()=>{const on=document.body.classList.toggle('calm');try{localStorage.calm=+on}catch{}};
+let d='';for(let i=0;i<180;i++){const t=i*Math.PI/90,r=44*(1+.08*Math.cos(9*t));d+=(i?'L':'M')+(50+r*Math.sin(t)).toFixed(1)+' '+(50-r*Math.cos(t)).toFixed(1)}
+const size=n=>n>1e9?(n/2**30).toFixed(2)+' GB':n>1e6?(n/2**20).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
+const clock=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+let all=[],shown='';
+function draw(){
+  const find=$('search').value.toLowerCase(),key=JSON.stringify(all)+find;if(key===shown)return;shown=key;
+  const list=$('list');let day='';list.replaceChildren();
+  for(const m of all.filter(m=>m.body.toLowerCase().includes(find))){
+    const t=new Date(m.time*1000);if(t.toDateString()!==day){day=t.toDateString();list.append(el('div','day',day))}
+    const box=el('div','m'+(m.from===from?' me':'')),name=m.file?m.body.split('-').slice(2).join('-'):m.body,src=url('/file',{name:m.body});
+    if(m.file&&/\.(png|jpe?g|gif|webp)$/i.test(name)){const i=el('img');i.src=src;box.append(i)}
+    if(m.file&&/\.(mp4|webm|mov)$/i.test(name)){const v=el('video');v.src=src;v.controls=true;v.preload='metadata';box.append(v)}
+    box.append(el('div','',name));
+    if(m.file){const a=el('a','',size(m.size)+' · Save');a.href=src;box.append(a)}
+    box.append(el('small','',t.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(m.from===from?' ✓':'')));
+    const x=el('button','x','🗑');x.title='Delete';x.onclick=async()=>{await fetch(url('/delete',{name:m.body,time:m.time}),{method:'POST'});refresh()};box.append(x);
+    list.append(box);
   }
+  if(!all.length){const e=el('div','empty');e.innerHTML='<svg class="spin" viewBox="0 0 100 100"><path d="'+d+'Z"/></svg><h2>Ready to receive</h2><p>Drop any file here</p>';list.append(e)}
+  list.scrollTop=list.scrollHeight;
 }
-
-async function sendText() {
-  const body = $('text').value.trim();
-  if (!body) return;
-  try {
-    const r = await fetch(url('/text'), {method: 'POST', body});
-    if (!r.ok) throw 0;
-    $('text').value = '';
-    refresh();
-  } catch { alert('Not sent. Your text is still in the box.'); }
+async function refresh(){try{const r=await fetch(url('/messages'));if(!r.ok)throw 0;all=await r.json();$('state').textContent='Connected';draw()}catch{$('state').textContent='Offline. Check the laptop and Wi-Fi'}}
+async function sendText(){const body=$('text').value.trim();if(!body)return;try{if(!(await fetch(url('/text'),{method:'POST',body})).ok)throw 0;$('text').value='';refresh()}catch{$('state').textContent='Not sent'}}
+function upload(f){return new Promise(done=>{
+  const card=el('div','m me'),info=el('small'),stop=el('button','','Cancel'),x=new XMLHttpRequest(),start=Date.now();
+  card.innerHTML='<svg class="wave"><path/></svg>';card.prepend(el('div','',f.name));card.append(info,stop);$('sending').append(card);
+  x.open('POST',url('/upload',{name:f.name}));
+  x.upload.onprogress=e=>{const s=(Date.now()-start)/1000||.1,v=e.loaded/s,w=260*e.loaded/e.total;let p='M0 8';for(let i=0;i<w+24;i+=4)p+='L'+i+' '+(8+4*Math.sin(i*Math.PI/12));
+    card.querySelector('.wave path').setAttribute('d',p);card.querySelector('.wave').style.width=w+'px';
+    info.textContent=Math.round(100*e.loaded/e.total)+'% · '+size(v)+'/s · '+clock((e.total-e.loaded)/v)+' left · '+clock(s)+' elapsed'};
+  stop.onclick=()=>x.abort();
+  x.onloadend=()=>{if(x.status===200)card.remove();else{info.textContent='Not sent';stop.textContent='Close';stop.onclick=()=>card.remove()}refresh();done()};
+  x.send(f)})}
+async function sendFiles(fs){for(const f of [...fs])await upload(f)}
+$('send').onclick=sendText;$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}};
+$('plus').onclick=$('attach').onclick=()=>$('files').click();$('files').onchange=e=>sendFiles(e.target.files).then(()=>e.target.value='');
+$('search').oninput=draw;
+ondragover=e=>{e.preventDefault();document.body.classList.add('drag')};ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')};
+ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');sendFiles(e.dataTransfer.files)};
+if(from==='laptop'){
+  $('link').hidden=$('quit').hidden=false;
+  $('link').onclick=async()=>prompt('Open this on a device without the app',await(await fetch(url('/link'))).text());
+  $('quit').onclick=()=>fetch(url('/quit'),{method:'POST'});
+  let last='';setInterval(async()=>{const p=await(await fetch(url('/pending'))).json();if(JSON.stringify(p)===last)return;last=JSON.stringify(p);
+    document.querySelector('dialog')?.remove();if(!p.length)return;
+    const [id,name]=p[0],g=el('dialog'),yes=el('button','p','Accept'),no=el('button','','Later');
+    g.style.cssText='background:var(--h);color:var(--fg);border:0;border-radius:32px;padding:28px';
+    yes.onclick=()=>{fetch(url('/accept',{id}),{method:'POST'});g.remove()};no.onclick=()=>g.remove();
+    g.append(el('h2','','Pair with '+name+'?'),yes,' ',no);document.body.append(g);g.showModal()},1500);
 }
-
-function upload(file) {
-  return new Promise(done => {
-    const x = new XMLHttpRequest();
-    x.open('POST', url('/upload', {name: file.name}));
-    x.upload.onprogress = e => {
-      busy = 'Sending ' + Math.round(100 * e.loaded / e.total) + '%';
-      $('state').textContent = busy;
-    };
-    x.onloadend = () => {
-      busy = '';
-      if (x.status !== 200) alert('Could not send ' + file.name);
-      refresh();
-      done();
-    };
-    x.send(file);
-  });
-}
-async function sendFiles(files) { for (const f of [...files]) await upload(f); }
-
-$('send').onclick = sendText;
-$('text').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); } };
-$('attach').onclick = () => $('files').click();
-$('files').onchange = e => { sendFiles(e.target.files).then(() => e.target.value = ''); };
-$('search').oninput = () => draw(true);
-ondragover = e => e.preventDefault();
-ondrop = e => { e.preventDefault(); sendFiles(e.dataTransfer.files); };
-
-if (from === 'laptop') {
-  const btn = (text, run) => { const b = document.createElement('button'); b.textContent = text; b.style.cssText = 'margin:8px;padding:0 16px'; b.onclick = run; return b; };
-  let last = '';
-  setInterval(async () => {
-    const p = await (await fetch(url('/pending'))).json();
-    if (JSON.stringify(p) === last) return;
-    last = JSON.stringify(p);
-    document.querySelector('dialog')?.remove();
-    if (p.length) {
-      const [id, name] = p[0], d = document.createElement('dialog');
-      d.style.cssText = 'background:#2b2930;color:#e6e0e9;border:0;border-radius:28px;padding:24px;text-align:center';
-      d.append('Pair with ' + name + '?', document.createElement('br'), btn('Accept', () => { fetch(url('/accept', {id}), {method: 'POST'}); d.remove(); }), btn('Later', () => d.remove()));
-      document.body.append(d); d.showModal();
-    }
-    $('bar').replaceChildren(
-      btn('Browser link', async () => prompt('Open this on a device without the app', await (await fetch(url('/link'))).text())),
-      btn('Quit', () => fetch(url('/quit'), {method: 'POST'})));
-  }, 1500);
-}
-(async function loop() { await refresh(); setTimeout(loop, 1500); })();
-</script>
-</body>
-</html>
+(async function loop(){await refresh();setTimeout(loop,1500)})();
+</script></body></html>

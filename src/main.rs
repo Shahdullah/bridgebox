@@ -263,6 +263,15 @@ fn handle(app: &App, mut s: TcpStream) -> io::Result<()> {
                 reply(&mut s, "404 Not Found", "text/plain", b"not found")
             }
         }
+        ("POST", "/delete") => {
+            let name = param(query, "name").unwrap_or_default();
+            let time: u64 = param(query, "time").and_then(|t| t.parse().ok()).unwrap_or(0);
+            let mut list = app.msgs.lock().unwrap();
+            list.retain(|m| !(m.time == time && m.body == name));
+            let text: String = list.iter().map(|m| format!("{}\t{}\t{}\t{}\n", u8::from(m.file), m.time, m.from, escape(&m.body))).collect();
+            fs::write(app.dir.join(".history"), text)?;
+            reply(&mut s, "200 OK", "text/plain", b"ok")
+        }
         ("POST", "/text") => match len {
             Some(n) if n > 0 && n <= MAX_TEXT => {
                 let mut body = vec![0; n as usize];

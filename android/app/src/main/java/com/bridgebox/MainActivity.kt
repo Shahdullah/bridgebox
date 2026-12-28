@@ -1,5 +1,6 @@
 package com.bridgebox
 
+import androidx.compose.foundation.combinedClickable
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
         else -> emptyList()
     }
 
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @Composable
     private fun App() {
         val context = LocalContext.current
@@ -106,6 +108,13 @@ class MainActivity : ComponentActivity() {
             } finally {
                 busy = false
             }
+        }
+
+        var doomed by remember { mutableStateOf<Msg?>(null) }
+        doomed?.let { m ->
+            AlertDialog(onDismissRequest = { doomed = null }, title = { Text("Delete this message?") }, text = { Text(m.name) },
+                confirmButton = { Button({ doomed = null; run { it.delete(m); null } }) { Text("Delete") } },
+                dismissButton = { TextButton({ doomed = null }) { Text("Cancel") } })
         }
 
         if (link.isEmpty()) {
@@ -191,7 +200,7 @@ class MainActivity : ComponentActivity() {
                                 color = if (m.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                                 modifier = Modifier.widthIn(max = 300.dp),
                             ) {
-                                Column(Modifier.padding(16.dp)) {
+                                Column(Modifier.combinedClickable(onClick = {}, onLongClick = { doomed = m }).padding(16.dp)) {
                                     Text(m.name)
                                     if (m.file) {
                                         Text("${"%.1f".format(m.size / 1048576.0)} MB", style = MaterialTheme.typography.bodySmall)
@@ -199,6 +208,8 @@ class MainActivity : ComponentActivity() {
                                             Text(if (m.name.endsWith(".apk", true)) "Install" else "Save")
                                         }
                                     }
+                                    Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.time * 1000)),
+                                        Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }

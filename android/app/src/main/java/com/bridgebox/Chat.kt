@@ -102,7 +102,7 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                 }
                 Box(Modifier.fillMaxWidth(), if (n.mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.widthIn(max = 290.dp),
+                    Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.animateItem().widthIn(max = 290.dp),
                         color = if (n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
                         Column(Modifier.combinedClickable(onClick = ::open, onLongClick = { doomed = n }).padding(12.dp)) {
                             if (n.uri.isNotEmpty()) {
@@ -119,7 +119,7 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                                 Peers.edit(peer) { l -> l.filter { it.id != n.id } }
                                 if (n.uri.isEmpty()) Peers.work.launch { Peers.sendText(peer, host, n.text) } else send(listOf(Uri.parse(n.uri)))
                             }) { Text("Not sent · Retry") }
-                            val state = if (progress != null) "${(progress * 100).toInt()}% · " else if (failed) "Failed · " else if (n.mine) "✓ " else ""
+                            val state = if (progress != null) "${(progress * 100).toInt()}% · ${Peers.timer[n.id].orEmpty()} · " else if (failed) "Failed · " else if (n.mine) "✓ " else ""
                             Text(state + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(n.time)), Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall)
                         }
                     }

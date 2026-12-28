@@ -14,7 +14,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class Msg(val file: Boolean, val mine: Boolean, val body: String, val size: Long) {
+data class Msg(val file: Boolean, val mine: Boolean, val body: String, val size: Long, val time: Long = 0) {
     val name get() = if (file) body.split("-", limit = 3).last() else body
 }
 
@@ -37,8 +37,14 @@ class Laptop(link: String) {
         val a = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
         return List(a.length()) { i ->
             val o = a.getJSONObject(i)
-            Msg(o.getBoolean("file"), o.getString("from") == "phone", o.getString("body"), o.getLong("size"))
+            Msg(o.getBoolean("file"), o.getString("from") == "phone", o.getString("body"), o.getLong("size"), it.getLong("time"))
         }
+    }
+
+    fun delete(m: Msg) {
+        val c = open("/delete", "&name=${Uri.encode(m.body)}&time=${m.time}")
+        c.requestMethod = "POST"
+        c.ok()
     }
 
     fun sendText(text: String) {

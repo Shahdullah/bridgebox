@@ -3,6 +3,8 @@ package com.bridgebox
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -78,9 +80,20 @@ fun Home(cookie: Shape, devices: Collection<Device>, status: String, shared: Lis
     }
 
     Scaffold(bottomBar = {
-        NavigationBar {
-            listOf(Icons.Rounded.Download to "Receive", Icons.Rounded.Send to "Send", Icons.Rounded.Settings to "Settings").forEachIndexed { i, (icon, label) ->
-                NavigationBarItem(tab == i, { tab = i }, { Icon(icon, label) }, label = { Text(label) })
+        // Floating expressive dock.
+        Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Alignment.Center) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                Row(Modifier.padding(8.dp).animateContentSize(spring(Spring.DampingRatioMediumBouncy)), Arrangement.spacedBy(4.dp)) {
+                    listOf(Icons.Rounded.Wifi to "Receive", Icons.Rounded.Send to "Send", Icons.Rounded.Settings to "Settings").forEachIndexed { i, (icon, label) ->
+                        val on = tab == i
+                        Surface({ tab = i }, shape = CircleShape, color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                            Row(Modifier.height(52.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, label)
+                                if (on) Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                }
             }
         }
     }) { pad ->
