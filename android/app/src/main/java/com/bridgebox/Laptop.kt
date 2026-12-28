@@ -37,7 +37,7 @@ class Laptop(link: String) {
         val a = JSONArray(c.inputStream.bufferedReader().use { it.readText() })
         return List(a.length()) { i ->
             val o = a.getJSONObject(i)
-            Msg(o.getBoolean("file"), o.getString("from") == "phone", o.getString("body"), o.getLong("size"), it.getLong("time"))
+            Msg(o.getBoolean("file"), o.getString("from") == "phone", o.getString("body"), o.getLong("size"), o.getLong("time"))
         }
     }
 
