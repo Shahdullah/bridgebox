@@ -26,14 +26,17 @@ object Prefs {
     var color by mutableIntStateOf(0)
     var calm by mutableStateOf(false)
     var auto by mutableStateOf(true)
+    var background by mutableStateOf(true)
+    var linkAccept by mutableStateOf(false)
+    var linkPin by mutableStateOf(false)
     var autoUpdate by mutableStateOf(true)
     fun load(c: Context) {
         p = c.getSharedPreferences("ui", 0)
         theme = p.getInt("theme", 0); color = p.getInt("color", 0)
-        calm = p.getBoolean("calm", false); auto = p.getBoolean("auto", true); autoUpdate = p.getBoolean("update", true)
+        calm = p.getBoolean("calm", false); auto = p.getBoolean("auto", true); background = p.getBoolean("bg", true); linkAccept = p.getBoolean("la", false); linkPin = p.getBoolean("lp", false); autoUpdate = p.getBoolean("update", true)
     }
     fun save() = p.edit().putInt("theme", theme).putInt("color", color).putBoolean("calm", calm)
-        .putBoolean("auto", auto).putBoolean("update", autoUpdate).apply()
+        .putBoolean("auto", auto).putBoolean("bg", background).putBoolean("la", linkAccept).putBoolean("lp", linkPin).putBoolean("update", autoUpdate).apply()
 }
 
 /** Vivid schemes: accent, second accent, dark background. */
@@ -67,6 +70,14 @@ object Updater {
     var page by mutableStateOf(false)
     var done by mutableFloatStateOf(0f)
 
+    private var last = 0L
+    fun onOpen(c: Context) {
+        val now = System.currentTimeMillis()
+        if (!Prefs.autoUpdate || now - last < 60_000) return
+        last = now
+        kotlin.concurrent.thread { check(c.applicationContext) }
+    }
+
     fun check(c: Context) {
         try {
             status = "Checking…"
@@ -75,7 +86,7 @@ object Updater {
             @Suppress("DEPRECATION")
             val mine = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
             if (latest <= mine) { status = "Up to date (build $mine)"; return }
-            status = "Downloading build $latest"
+            status = "Updating from build $mine to build $latest"
             done = 0f
             page = true
             val installer = c.packageManager.packageInstaller

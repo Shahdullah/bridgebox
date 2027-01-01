@@ -49,22 +49,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Peers.start(this)
         Prefs.load(this)
-        startForegroundService(Intent(this, Keep::class.java))
+        if (Prefs.background) startForegroundService(Intent(this, Keep::class.java))
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-        if (savedInstanceState == null && Prefs.autoUpdate) kotlin.concurrent.thread { Updater.check(applicationContext) }
         if (savedInstanceState == null) shared = intent
         setContent {
             Theme {
                 Surface(Modifier.fillMaxSize()) { App() }
                 if (Updater.page) UpdatePage()
                 Peers.ask?.let { q ->
-                    AlertDialog(onDismissRequest = { q.answer.offer(false) }, title = { Text("Pair with ${q.name}?") },
-                        text = { Text("Paired devices send to you without asking again.") },
+                    AlertDialog(onDismissRequest = { q.answer.offer(false) }, title = { Text("Allow ${q.name}?") },
+                        text = { Text("Accept to let this device send to you.") },
                         confirmButton = { Button({ q.answer.offer(true) }) { Text("Accept") } },
                         dismissButton = { TextButton({ q.answer.offer(false) }) { Text("Decline") } })
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Updater.onOpen(this)
     }
 
     override fun onNewIntent(intent: Intent) {

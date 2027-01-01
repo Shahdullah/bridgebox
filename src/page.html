@@ -29,9 +29,9 @@ body.calm *{animation:none!important;transition:none!important}
 footer{background:var(--me);padding:8px;border-radius:40px;margin-bottom:14px}footer button{background:transparent;color:#14101a}textarea,input,button{background:var(--c)}.p{background:var(--p)}
 h1,h2,header b{font-weight:900}
 </style></head><body>
-<nav><h1>Bridgebox</h1><button class="p" id="attach">Send files</button><button id="theme">Light / dark</button><button id="calm">Animations</button><button id="link" hidden>Receive via link</button><button id="quit" hidden>Quit</button></nav>
+<nav><h1>Bridgebox</h1><button id="rx">📶 Receive</button><button class="p" id="attach">➤ Send</button><button id="set">⚙ Settings</button><div id="opts" hidden style="display:none;flex-direction:column;gap:10px"><button id="theme">Light / dark</button><button id="calm">Animations</button></div><button id="link" hidden>Receive via link</button><button id="quit" hidden>Quit</button></nav>
 <main><header><div><b id="peer"></b><div id="state">Connecting…</div></div><input id="search" placeholder="Search"></header>
-<div id="list"></div><button id="down" class="p" hidden style="align-self:flex-end">↓ New</button><div id="sending"></div>
+<div id="home" hidden style="flex:1;overflow:auto;flex-direction:column;align-items:center;justify-content:center"><svg class="spin" viewBox="0 0 100 100" style="margin:0"><circle cx="50" cy="50" r="28"/><circle cx="50" cy="50" r="44" fill="none" stroke="var(--p)" stroke-width="7" stroke-linecap="round" stroke-dasharray="20 14.5"/></svg><h1 id="me">This laptop</h1><button id="link2">🌐 Receive via link</button><p id="addr" style="user-select:all"></p></div><div id="list"></div><button id="down" class="p" hidden style="align-self:flex-end">↓ New</button><div id="sending"></div>
 <footer><button id="plus">+</button><input id="files" type="file" multiple hidden><textarea id="text" placeholder="Message"></textarea><button class="p" id="send">➤</button></footer></main>
 <script>
 const q=new URLSearchParams(location.search),k=q.get('k'),from=q.get('from')==='laptop'?'laptop':'phone',$=i=>document.getElementById(i);
@@ -77,12 +77,16 @@ function upload(f){return new Promise(done=>{
 async function sendFiles(fs){for(const f of [...fs])await upload(f)}
 $('send').onclick=sendText;$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}};
 $('plus').onclick=$('attach').onclick=()=>$('files').click();$('files').onchange=e=>sendFiles(e.target.files).then(()=>e.target.value='');
-$('search').oninput=draw;$('down').onclick=()=>{$('list').scrollTop=$('list').scrollHeight;$('down').hidden=true};
+$('search').oninput=draw;
+const view=home=>{$('home').style.display=home?'flex':'none';$('home').hidden=!home;$('list').style.display=home?'none':'flex'};
+$('rx').onclick=()=>view(true);$('attach').addEventListener('click',()=>view(false));
+$('set').onclick=()=>{const o=$('opts');o.style.display=o.style.display==='none'?'flex':'none';o.hidden=false};
+$('link2').onclick=async()=>{const u=await(await fetch(url('/link'))).text();$('addr').textContent=u;try{await navigator.clipboard.writeText(u);$('addr').textContent=u+'  (copied)'}catch{}};$('down').onclick=()=>{$('list').scrollTop=$('list').scrollHeight;$('down').hidden=true};
 ondragover=e=>{e.preventDefault();document.body.classList.add('drag')};ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')};
 ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');sendFiles(e.dataTransfer.files)};
 if(from==='laptop'){
   $('link').hidden=$('quit').hidden=false;
-  $('link').onclick=async()=>prompt('Open this on a device without the app',await(await fetch(url('/link'))).text());
+  $('link').onclick=()=>{view(true);$('link2').click()};
   $('quit').onclick=()=>fetch(url('/quit'),{method:'POST'});
   let last='';setInterval(async()=>{const p=await(await fetch(url('/pending'))).json();if(JSON.stringify(p)===last)return;last=JSON.stringify(p);
     document.querySelector('dialog')?.remove();if(!p.length)return;

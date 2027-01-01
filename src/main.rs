@@ -32,6 +32,9 @@ struct App {
     pairs: Mutex<std::collections::HashMap<String, (String, bool)>>,
 }
 
+/// Last request from the laptop window; 0 until one has opened.
+static SEEN: AtomicU64 = AtomicU64::new(0);
+
 fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
@@ -228,6 +231,9 @@ fn handle(app: &App, mut s: TcpStream) -> io::Result<()> {
         };
     }
     let local = s.peer_addr()?.ip().is_loopback();
+    if local && param(query, "from").as_deref() == Some("laptop") {
+        SEEN.store(now(), Ordering::Relaxed);
+    }
     if param(query, "k").as_deref() != Some(app.token.as_str()) {
         return reply(&mut s, "403 Forbidden", "text/plain", b"Open the link shown on the laptop.");
     }
@@ -437,6 +443,14 @@ fn main() -> io::Result<()> {
     };
     open_window(&url(&app.token));
     thread::spawn(move || announce(port));
+    // Closing the window ends the program. Browsers slow hidden timers to one a minute, hence 150 s.
+    thread::spawn(|| loop {
+        thread::sleep(Duration::from_secs(10));
+        let seen = SEEN.load(Ordering::Relaxed);
+        if seen > 0 && now().saturating_sub(seen) > 150 {
+            std::process::exit(0);
+        }
+    });
 
     if let Some(f) = folder {
         println!("Watching {} for new APKs", f.display());
