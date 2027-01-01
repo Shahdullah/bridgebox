@@ -30,14 +30,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 @Composable
-private fun Badge(shape: Shape, icon: ImageVector, size: Int = 48, spin: Boolean = false) {
-    val angle = if (spin && !Prefs.calm) rememberInfiniteTransition(label = "s").animateFloat(0f, 360f,
-        infiniteRepeatable(tween(12000, easing = LinearEasing)), label = "a").value else 0f
-    Box(Modifier.size(size.dp), Alignment.Center) {
-        Box(Modifier.fillMaxSize().rotate(angle).clip(shape).background(MaterialTheme.colorScheme.primaryContainer))
-        Icon(icon, null, Modifier.size((size / 2).dp), MaterialTheme.colorScheme.onPrimaryContainer)
-    }
-}
+private fun Badge(shape: Shape, icon: ImageVector, size: Int = 48, spin: Boolean = false) = MorphBadge(icon, size, spin)
 
 @Composable
 private fun DeviceCard(shape: Shape, icon: ImageVector, title: String, sub: String, onClick: () -> Unit) =
@@ -144,7 +137,7 @@ fun Home(cookie: Shape, devices: Collection<Device>, status: String, shared: Lis
                     var name by remember { mutableStateOf(Peers.name) }
                     OutlinedTextField(name, { name = it; Peers.name = it }, Modifier.fillMaxWidth(), label = { Text("Device name") }, singleLine = true)
                     Choice("Theme", listOf("System", "Light", "Dark"), Prefs.theme) { Prefs.theme = it }
-                    Choice("Color", listOf("Wallpaper", "Purple", "Green", "Blue"), Prefs.color) { Prefs.color = it }
+                    Choice("Color", listOf("Wallpaper", "Purple", "Coral", "Orange", "Lime"), Prefs.color) { Prefs.color = it }
                     Toggle("Reduce animations", Prefs.calm) { Prefs.calm = it }
                     Toggle("Auto-save files from laptop", Prefs.auto) { Prefs.auto = it }
                     Toggle("Auto update", Prefs.autoUpdate) { Prefs.autoUpdate = it }

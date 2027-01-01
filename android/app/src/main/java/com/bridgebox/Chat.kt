@@ -6,7 +6,9 @@ import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -84,7 +86,7 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(back) { Icon(Icons.Rounded.ArrowBack, "Back") }
-            Icon(Icons.Rounded.PhoneAndroid, null, Modifier.padding(end = 12.dp))
+            Box(Modifier.padding(end = 12.dp)) { MorphBadge(Icons.Rounded.PhoneAndroid, 48, Peers.progress.isNotEmpty()) }
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleLarge)
                 Text(if (host != null) "Connected on Wi-Fi" else "Offline", style = MaterialTheme.typography.bodySmall)
@@ -102,8 +104,8 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
                 }
                 Box(Modifier.fillMaxWidth(), if (n.mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                    Surface(shape = RoundedCornerShape(24.dp), modifier = Modifier.animateItem().widthIn(max = 290.dp),
-                        color = if (n.mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant) {
+                    Surface(shape = if (n.mine) RoundedCornerShape(24.dp, 24.dp, 6.dp, 24.dp) else RoundedCornerShape(24.dp, 24.dp, 24.dp, 6.dp), modifier = Modifier.animateItem().widthIn(max = 290.dp),
+                        color = if (n.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.tertiaryContainer) {
                         Column(Modifier.combinedClickable(onClick = ::open, onLongClick = { doomed = n }).padding(12.dp)) {
                             if (n.uri.isNotEmpty()) {
                                 Preview(n.uri)
@@ -112,7 +114,7 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                                     Text("${n.text}\n${"%.1f".format(n.size / 1048576.0)} MB")
                                 }
                             } else Text(n.text)
-                            if (progress != null) Wavy(progress)
+                            if (progress != null) Surface(shape = RoundedCornerShape(12.dp)) { Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) { Wavy(progress) } }
                             if (apk && !n.mine && n.state == 1) Button(::open, Modifier.fillMaxWidth()) { Text("Install") }
                             val failed = n.state == 2 || (n.state == 0 && progress == null)
                             if (failed && n.mine) TextButton({
@@ -126,10 +128,17 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                 }
             }
         }
-        Row(Modifier.padding(vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            FilledTonalIconButton({ pick.launch(arrayOf("*/*")) }) { Icon(Icons.Rounded.Add, "Attach") }
-            OutlinedTextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Message") }, shape = RoundedCornerShape(28.dp), maxLines = 4)
-            FilledIconButton({ val t = text; text = ""; Peers.work.launch { Peers.sendText(peer, host, t) } }, enabled = text.isNotBlank()) { Icon(Icons.Rounded.Send, "Send") }
+        Surface(Modifier.padding(vertical = 8.dp).fillMaxWidth(), shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.primary) {
+            Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ pick.launch(arrayOf("*/*")) }) { Icon(Icons.Rounded.AddCircle, "Attach file") }
+                IconButton({ pick.launch(arrayOf("image/*", "video/*")) }) { Icon(Icons.Rounded.PhotoCamera, "Photos and videos") }
+                TextField(text, { text = it }, Modifier.weight(1f), placeholder = { Text("Message") }, shape = RoundedCornerShape(28.dp), maxLines = 4,
+                    colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface))
+                AnimatedVisibility(text.isNotBlank(), enter = scaleIn(spring(Spring.DampingRatioMediumBouncy)) + expandHorizontally(), exit = scaleOut() + shrinkHorizontally()) {
+                    IconButton({ val t = text; text = ""; Peers.work.launch { Peers.sendText(peer, host, t) } }) { Icon(Icons.Rounded.Send, "Send") }
+                }
+            }
         }
     }
 }

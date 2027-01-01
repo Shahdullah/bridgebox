@@ -14,8 +14,8 @@ class Keep : Service() {
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel("keep", "Transfers", NotificationManager.IMPORTANCE_LOW))
-        startForeground(1, Notification.Builder(this, "keep").setSmallIcon(R.drawable.icon_fg)
-            .setContentTitle("Bridgebox is ready").setContentText("Sending and receiving on Wi-Fi").build())
+        runCatching { startForeground(1, Notification.Builder(this, "keep").setSmallIcon(R.drawable.icon_fg)
+            .setContentTitle("Bridgebox is ready").setContentText("Sending and receiving on Wi-Fi").build()) }
         Prefs.load(this)
         Peers.start(this)
         if (lock == null) lock = applicationContext.getSystemService(WifiManager::class.java)

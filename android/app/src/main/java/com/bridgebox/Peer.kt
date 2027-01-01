@@ -42,11 +42,13 @@ object Peers {
     fun forgetAll() { paired().forEach { prefs.edit().remove("t_${it.first}").remove("n_${it.first}").apply() }; changes++ }
 
     @Synchronized
-    fun history(peer: String): List<Note> = File(app.filesDir, "chat_$peer").takeIf { it.exists() }?.readLines()?.map {
-        val o = JSONObject(it)
-        Note(o.getBoolean("m"), o.getString("t"), o.getString("u"), o.getLong("s"), o.optInt("st", 1),
-            o.optString("id").ifEmpty { it.hashCode().toString() }, o.optLong("at"))
-    }.orEmpty()
+    fun history(peer: String): List<Note> = File(app.filesDir, "chat_$peer").takeIf { it.exists() }?.readLines()?.mapIndexedNotNull { i, line ->
+        runCatching {
+            val o = JSONObject(line)
+            Note(o.getBoolean("m"), o.getString("t"), o.getString("u"), o.getLong("s"), o.optInt("st", if (o.optBoolean("ok", true)) 1 else 2),
+                o.optString("id").ifEmpty { "old$i" }, o.optLong("at"))
+        }.getOrNull()
+    }.orEmpty().distinctBy { it.id }
 
     @Synchronized
     fun edit(peer: String, change: (List<Note>) -> List<Note>) {

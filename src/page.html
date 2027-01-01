@@ -23,6 +23,11 @@ svg.wave{display:block;width:260px;height:16px;margin:6px 0}.wave path{stroke:va
 .spin{width:150px;height:150px;fill:var(--p);animation:r 12s linear infinite;margin:auto}@keyframes r{to{transform:rotate(360deg)}}
 .empty{margin:auto;text-align:center}body.drag main{outline:3px dashed var(--p);outline-offset:-10px;border-radius:28px}
 body.calm *{animation:none!important;transition:none!important}
+:root{--bg:#1d1428;--c:#2a1f38;--h:#b5ff9b;--me:#d0bcff;--p:#d0bcff;--on:#14101a}
+:root.light{--bg:#fbf4ff;--c:#f0e4ff;--h:#d9ffcc;--me:#e3d3ff;--p:#6750a4}
+.m,.m.me{color:#14101a}.m a{background:#14101a;color:#fff}.wave path{stroke:#14101a}
+footer{background:var(--me);padding:8px;border-radius:40px;margin-bottom:14px}footer button{background:transparent;color:#14101a}textarea,input,button{background:var(--c)}.p{background:var(--p)}
+h1,h2,header b{font-weight:900}
 </style></head><body>
 <nav><h1>Bridgebox</h1><button class="p" id="attach">Send files</button><button id="theme">Light / dark</button><button id="calm">Animations</button><button id="link" hidden>Receive via link</button><button id="quit" hidden>Quit</button></nav>
 <main><header><div><b id="peer"></b><div id="state">Connecting…</div></div><input id="search" placeholder="Search"></header>
@@ -86,5 +91,12 @@ if(from==='laptop'){
     yes.onclick=()=>{fetch(url('/accept',{id}),{method:'POST'});g.remove()};no.onclick=()=>g.remove();
     g.append(el('h2','','Pair with '+name+'?'),yes,' ',no);document.body.append(g);g.showModal()},1500);
 }
+// shape morph on the empty screen
+const radii=[[9,.08],[4,.18],[6,.05],[12,.06],[0,0]];
+(function morph(ms){const path=document.querySelector('.spin path');
+  if(path&&!document.body.classList.contains('calm')){const t=ms/1400,i=Math.floor(t)%5,f=t%1,e=f*f*(3-2*f),[a,x]=radii[i],[b,y]=radii[(i+1)%5];let s='';
+    for(let n=0;n<180;n++){const g=n*Math.PI/90,r=42*(1+(1-e)*x*Math.cos(a*g)+e*y*Math.cos(b*g));s+=(n?'L':'M')+(50+r*Math.sin(g)).toFixed(1)+' '+(50-r*Math.cos(g)).toFixed(1)}
+    path.setAttribute('d',s+'Z')}
+  requestAnimationFrame(morph)})(0);
 (async function loop(){await refresh();setTimeout(loop,1500)})();
 </script></body></html>

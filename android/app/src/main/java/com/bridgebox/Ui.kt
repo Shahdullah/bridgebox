@@ -8,6 +8,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONObject
 import java.net.URL
@@ -28,20 +30,30 @@ object Prefs {
         .putBoolean("auto", auto).putBoolean("update", autoUpdate).apply()
 }
 
+/** Vivid schemes: accent, second accent, dark background. */
+private val palettes = listOf(
+    Triple(0xFFD0BCFF, 0xFFB5FF9B, 0xFF1D1428), Triple(0xFFD0BCFF, 0xFFB5FF9B, 0xFF1D1428),
+    Triple(0xFFFF8A75, 0xFFE0A3FF, 0xFF2A1210), Triple(0xFFFF9326, 0xFFFFD23E, 0xFF2B1400), Triple(0xFFC6F432, 0xFFFFF36B, 0xFF1A2000),
+)
+
 @Composable
 fun Theme(content: @Composable () -> Unit) {
     val c = LocalContext.current
     val dark = if (Prefs.theme == 0) isSystemInDarkTheme() else Prefs.theme == 2
-    val seed = listOf(Color(0xFF6750A4), Color(0xFF6750A4), Color(0xFF386A20), Color(0xFF0061A4))[Prefs.color]
+    val (a, b, bg) = palettes[Prefs.color.coerceIn(0, 4)].let { Triple(Color(it.first), Color(it.second), Color(it.third)) }
+    val black = Color(0xFF14101A)
     val scheme = if (Prefs.color == 0 && Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(c) else dynamicLightColorScheme(c)
-    } else if (Prefs.color <= 1) {
-        if (dark) darkColorScheme() else lightColorScheme()
-    } else if (dark) darkColorScheme(primary = lerpWhite(seed), onPrimary = Color.Black, secondaryContainer = seed)
-    else lightColorScheme(primary = seed, secondaryContainer = lerpWhite(seed))
-    MaterialTheme(scheme, content = content)
+    } else if (dark) darkColorScheme(primary = a, onPrimary = black, primaryContainer = lerp(a, bg, .6f), onPrimaryContainer = Color.White,
+        secondaryContainer = lerp(a, bg, .5f), onSecondaryContainer = Color.White, tertiaryContainer = b, onTertiaryContainer = black,
+        background = bg, surface = bg, surfaceVariant = lerp(bg, Color.White, .12f), surfaceContainerHigh = lerp(bg, Color.White, .1f))
+    else lightColorScheme(primary = lerp(a, Color.Black, .35f), primaryContainer = lerp(a, Color.White, .35f), onPrimaryContainer = black,
+        secondaryContainer = lerp(a, Color.White, .6f), tertiaryContainer = lerp(b, Color.White, .3f), onTertiaryContainer = black,
+        background = lerp(a, Color.White, .88f), surface = lerp(a, Color.White, .88f), surfaceVariant = lerp(a, Color.White, .72f))
+    val type = Typography().let { t -> t.copy(displaySmall = t.displaySmall.copy(fontWeight = FontWeight.Black),
+        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Bold)) }
+    MaterialTheme(scheme, typography = type, content = content)
 }
-private fun lerpWhite(c: Color) = androidx.compose.ui.graphics.lerp(c, Color.White, 0.6f)
 
 /** Updates from the latest GitHub release. The release title is the build number. */
 object Updater {

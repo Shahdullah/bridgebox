@@ -121,7 +121,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 val wifi = context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
                 val lock = wifi.createMulticastLock("bridgebox").apply { acquire() }
-                try { discover { devices[it.name] = it } } finally { lock.release() }
+                try { discover { devices[it.name] = it } }
+                catch (e: java.io.IOException) { waiting = "Search failed: ${e.message}" }
+                finally { lock.release() }
             }
             fun open(name: String, chat: String) {
                 peer = name
