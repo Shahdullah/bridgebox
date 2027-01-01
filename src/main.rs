@@ -392,7 +392,15 @@ fn announce(port: u16) {
 fn open_window(url: &str) {
     use std::process::Command;
     if cfg!(windows) {
-        let _ = Command::new("cmd").args(["/C", "start", "", "msedge", &format!("--app={url}").replace('&', "^&")]).spawn();
+        for var in ["ProgramFiles(x86)", "ProgramFiles"] {
+            let Some(root) = std::env::var_os(var) else { continue };
+            let edge = PathBuf::from(root).join(r"Microsoft\Edge\Application\msedge.exe");
+            if Command::new(edge).arg(format!("--app={url}")).spawn().is_ok() {
+                return;
+            }
+        }
+        // No Edge: use the default browser.
+        let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     } else {
         let _ = Command::new("xdg-open").arg(url).spawn();
     }

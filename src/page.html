@@ -31,7 +31,7 @@ h1,h2,header b{font-weight:900}
 </style></head><body>
 <nav><h1>Bridgebox</h1><button class="p" id="attach">Send files</button><button id="theme">Light / dark</button><button id="calm">Animations</button><button id="link" hidden>Receive via link</button><button id="quit" hidden>Quit</button></nav>
 <main><header><div><b id="peer"></b><div id="state">Connecting…</div></div><input id="search" placeholder="Search"></header>
-<div id="list"></div><div id="sending"></div>
+<div id="list"></div><button id="down" class="p" hidden style="align-self:flex-end">↓ New</button><div id="sending"></div>
 <footer><button id="plus">+</button><input id="files" type="file" multiple hidden><textarea id="text" placeholder="Message"></textarea><button class="p" id="send">➤</button></footer></main>
 <script>
 const q=new URLSearchParams(location.search),k=q.get('k'),from=q.get('from')==='laptop'?'laptop':'phone',$=i=>document.getElementById(i);
@@ -47,7 +47,7 @@ const clock=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 let all=[],shown='';
 function draw(){
   const find=$('search').value.toLowerCase(),key=JSON.stringify(all)+find;if(key===shown)return;shown=key;
-  const list=$('list');let day='';list.replaceChildren();
+  const list=$('list'),atEnd=list.scrollHeight-list.scrollTop-list.clientHeight<80;let day='';list.replaceChildren();
   for(const m of all.filter(m=>m.body.toLowerCase().includes(find))){
     const t=new Date(m.time*1000);if(t.toDateString()!==day){day=t.toDateString();list.append(el('div','day',day))}
     const box=el('div','m'+(m.from===from?' me':'')),name=m.file?m.body.split('-').slice(2).join('-'):m.body,src=url('/file',{name:m.body});
@@ -60,7 +60,7 @@ function draw(){
     list.append(box);
   }
   if(!all.length){const e=el('div','empty');e.innerHTML='<svg class="spin" viewBox="0 0 100 100"><path d="'+d+'Z"/></svg><h2>Ready to receive</h2><p>Drop any file here</p>';list.append(e)}
-  list.scrollTop=list.scrollHeight;
+  if(atEnd||!list.dataset.n)list.scrollTop=list.scrollHeight;else if(all.length>+list.dataset.n)$('down').hidden=false;list.dataset.n=all.length;
 }
 async function refresh(){try{const r=await fetch(url('/messages'));if(!r.ok)throw 0;all=await r.json();$('state').textContent='Connected';draw()}catch{$('state').textContent='Offline. Check the laptop and Wi-Fi'}}
 async function sendText(){const body=$('text').value.trim();if(!body)return;try{if(!(await fetch(url('/text'),{method:'POST',body})).ok)throw 0;$('text').value='';refresh()}catch{$('state').textContent='Not sent'}}
@@ -77,7 +77,7 @@ function upload(f){return new Promise(done=>{
 async function sendFiles(fs){for(const f of [...fs])await upload(f)}
 $('send').onclick=sendText;$('text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendText()}};
 $('plus').onclick=$('attach').onclick=()=>$('files').click();$('files').onchange=e=>sendFiles(e.target.files).then(()=>e.target.value='');
-$('search').oninput=draw;
+$('search').oninput=draw;$('down').onclick=()=>{$('list').scrollTop=$('list').scrollHeight;$('down').hidden=true};
 ondragover=e=>{e.preventDefault();document.body.classList.add('drag')};ondragleave=e=>{if(!e.relatedTarget)document.body.classList.remove('drag')};
 ondrop=e=>{e.preventDefault();document.body.classList.remove('drag');sendFiles(e.dataTransfer.files)};
 if(from==='laptop'){

@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             Theme {
                 Surface(Modifier.fillMaxSize()) { App() }
+                if (Updater.page) UpdatePage()
                 Peers.ask?.let { q ->
                     AlertDialog(onDismissRequest = { q.answer.offer(false) }, title = { Text("Pair with ${q.name}?") },
                         text = { Text("Paired devices send to you without asking again.") },

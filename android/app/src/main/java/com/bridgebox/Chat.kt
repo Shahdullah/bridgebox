@@ -13,6 +13,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -33,26 +34,6 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.*
 import kotlin.math.sin
-
-/** Material 3 wavy progress: a moving wave for the part done, a flat line for the rest. */
-@Composable
-private fun Wavy(progress: Float) {
-    val phase = if (Prefs.calm) 0f else rememberInfiniteTransition(label = "w").animateFloat(0f, 6.283f,
-        infiniteRepeatable(tween(900, easing = LinearEasing)), label = "p").value
-    val on = MaterialTheme.colorScheme.primary
-    val off = MaterialTheme.colorScheme.outlineVariant
-    Canvas(Modifier.fillMaxWidth().padding(top = 10.dp).height(14.dp)) {
-        val end = size.width * progress.coerceIn(0f, 1f)
-        val mid = size.height / 2
-        val path = Path().apply {
-            moveTo(0f, mid + sin(-phase) * 4.dp.toPx())
-            var x = 0f
-            while (x < end) { x += 4f; lineTo(x, mid + sin(x / 7.dp.toPx() - phase) * 4.dp.toPx()) }
-        }
-        drawPath(path, on, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-        if (end < size.width - 12f) drawLine(off, Offset(end + 12f, mid), Offset(size.width, mid), 4.dp.toPx(), StrokeCap.Round)
-    }
-}
 
 @Composable
 private fun Preview(uri: String) {
@@ -76,6 +57,16 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
     LaunchedEffect(shared) { if (shared.isNotEmpty()) { send(shared); onShared() } }
     val changes = Peers.changes
     val notes = remember(changes) { Peers.history(peer).asReversed() }
+    val state = rememberLazyListState()
+    val jump = rememberCoroutineScope()
+    var unread by remember { mutableIntStateOf(0) }
+    var count by remember { mutableIntStateOf(notes.size) }
+    LaunchedEffect(notes.size) {
+        val added = notes.size - count
+        count = notes.size
+        if (added > 0) { if (notes.first().mine || state.firstVisibleItemIndex <= added) state.animateScrollToItem(0) else unread += added }
+    }
+    LaunchedEffect(state.firstVisibleItemIndex) { if (state.firstVisibleItemIndex == 0) unread = 0 }
     val name = Peers.paired().firstOrNull { it.first == peer }?.second ?: "Phone"
 
     if (doomed != null || clear) AlertDialog(onDismissRequest = { doomed = null; clear = false },
@@ -93,7 +84,8 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
             }
             IconButton({ clear = true }) { Icon(Icons.Rounded.DeleteSweep, "Clear chat") }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+        LazyColumn(Modifier.fillMaxSize(), state, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(notes, key = { it.id }) { n ->
                 val apk = n.text.endsWith(".apk", true)
                 val progress = Peers.progress[n.id]
@@ -114,7 +106,12 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                                     Text("${n.text}\n${"%.1f".format(n.size / 1048576.0)} MB")
                                 }
                             } else Text(n.text)
-                            if (progress != null) Surface(shape = RoundedCornerShape(12.dp)) { Box(Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) { Wavy(progress) } }
+                            if (progress != null) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MorphBadge(if (n.mine) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward, 40, true)
+                                Surface(Modifier.padding(start = 10.dp).weight(1f), RoundedCornerShape(12.dp)) {
+                                    LinearProgressIndicator({ progress }, Modifier.fillMaxWidth().padding(8.dp).height(10.dp))
+                                }
+                            }
                             if (apk && !n.mine && n.state == 1) Button(::open, Modifier.fillMaxWidth()) { Text("Install") }
                             val failed = n.state == 2 || (n.state == 0 && progress == null)
                             if (failed && n.mine) TextButton({
@@ -127,6 +124,12 @@ fun PhoneChat(peer: String, host: String?, shared: List<Uri>, onShared: () -> Un
                     }
                 }
             }
+        }
+        androidx.compose.animation.AnimatedVisibility(state.firstVisibleItemIndex > 0, Modifier.align(Alignment.BottomEnd).padding(8.dp), enter = scaleIn(), exit = scaleOut()) {
+            BadgedBox(badge = { if (unread > 0) Badge { Text("$unread") } }) {
+                SmallFloatingActionButton({ jump.launch { state.animateScrollToItem(0) } }) { Icon(Icons.Rounded.KeyboardArrowDown, "Newest message") }
+            }
+        }
         }
         Surface(Modifier.padding(vertical = 8.dp).fillMaxWidth(), shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.primary) {
             Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {

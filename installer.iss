@@ -26,7 +26,7 @@ Name: "{autodesktop}\Bridgebox"; Filename: "{app}\bridgebox.exe"; WorkingDir: "{
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var r: Integer;
 begin
-  Exec('taskkill.exe', '/F /IM bridgebox*', '', SW_HIDE, ewWaitUntilTerminated, r);
+  Exec('taskkill.exe', '/F /IM bridgebox.exe', '', SW_HIDE, ewWaitUntilTerminated, r);
   Result := '';
 end;
 [Run]

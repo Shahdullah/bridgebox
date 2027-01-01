@@ -1,6 +1,12 @@
 package com.bridgebox
 
 import android.app.PendingIntent
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import android.content.*
 import android.content.pm.PackageInstaller
 import android.os.Build
@@ -58,6 +64,8 @@ fun Theme(content: @Composable () -> Unit) {
 /** Updates from the latest GitHub release. The release title is the build number. */
 object Updater {
     var status by mutableStateOf("")
+    var page by mutableStateOf(false)
+    var done by mutableFloatStateOf(0f)
 
     fun check(c: Context) {
         try {
@@ -67,14 +75,23 @@ object Updater {
             @Suppress("DEPRECATION")
             val mine = c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode
             if (latest <= mine) { status = "Up to date (build $mine)"; return }
-            status = "Downloading build $latest…"
+            status = "Downloading build $latest"
+            done = 0f
+            page = true
             val installer = c.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             val id = installer.createSession(params)
             installer.openSession(id).use { s ->
-                URL("https://github.com/Shahdullah/bridgebox/releases/download/latest/app-release.apk").openStream().use { i ->
-                    s.openWrite("apk", 0, -1).use { o -> i.copyTo(o); s.fsync(o) }
+                val link = URL("https://github.com/Shahdullah/bridgebox/releases/download/latest/app-release.apk").openConnection()
+                val total = link.contentLengthLong
+                link.getInputStream().use { i ->
+                    s.openWrite("apk", 0, -1).use { o ->
+                        val buf = ByteArray(1 shl 18)
+                        var got = 0L
+                        while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); got += n; if (total > 0) done = got.toFloat() / total }
+                        s.fsync(o)
+                    }
                 }
                 val done = PendingIntent.getBroadcast(c, id, Intent(c, InstallReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
@@ -94,5 +111,18 @@ class InstallReceiver : BroadcastReceiver() {
         if (s == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } else if (s != PackageInstaller.STATUS_SUCCESS) Updater.status = "Install failed: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+    }
+}
+
+@Composable
+fun UpdatePage() {
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.safeDrawingPadding().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+            MorphBadge(Icons.Rounded.SystemUpdate, 180, true)
+            Text("Updating Bridgebox", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.headlineMedium)
+            Text(Updater.status, Modifier.padding(vertical = 12.dp))
+            LinearProgressIndicator({ Updater.done }, Modifier.fillMaxWidth().height(12.dp))
+            TextButton({ Updater.page = false }, Modifier.padding(top = 24.dp)) { Text("Later") }
+        }
     }
 }

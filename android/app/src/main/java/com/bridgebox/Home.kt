@@ -3,6 +3,7 @@ package com.bridgebox
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.*
@@ -46,14 +47,35 @@ private fun DeviceCard(shape: Shape, icon: ImageVector, title: String, sub: Stri
 
 @Composable
 private fun Toggle(label: String, on: Boolean, set: (Boolean) -> Unit) =
-    ListItem({ Text(label) }, trailingContent = { Switch(on, { set(it); Prefs.save() }) })
+    Surface(Modifier.fillMaxWidth().padding(top = 4.dp), RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Switch(on, { set(it); Prefs.save() }, thumbContent = { if (on) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp)) })
+        }
+    }
 
 @Composable
 private fun Choice(label: String, names: List<String>, picked: Int, pick: (Int) -> Unit) {
-    Text(label, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleSmall)
-    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        names.forEachIndexed { i, n -> FilterChip(picked == i, { pick(i); Prefs.save() }, { Text(n) }) }
+    Text(label, Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp), MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+        names.forEachIndexed { i, n ->
+            val corner by animateDpAsState(if (picked == i) 26.dp else 10.dp, spring(Spring.DampingRatioMediumBouncy), label = "c")
+            Surface({ pick(i); Prefs.save() }, shape = RoundedCornerShape(corner.coerceAtLeast(0.dp)),
+                color = if (picked == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Text(n, Modifier.padding(horizontal = 20.dp, vertical = 14.dp), style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
+}
+
+@Composable
+private fun LinkDialog(files: List<Uri>, close: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val server = remember { LinkServer(context, files) }
+    DisposableEffect(Unit) { onDispose { server.stop() } }
+    AlertDialog(onDismissRequest = {}, title = { Text("Open on the other device") },
+        text = { SelectionContainer { Text("${server.url}\n\nSame Wi-Fi. Anyone with this link can take and send files until you press Stop.") } },
+        confirmButton = { Button(close) { Text("Stop") } })
 }
 
 @Composable
@@ -65,6 +87,8 @@ fun Home(cookie: Shape, devices: Collection<Device>, status: String, shared: Lis
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked = it }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var linked by remember { mutableStateOf<List<Uri>?>(null) }
+    linked?.let { LinkDialog(it) { linked = null } }
     Peers.changes // redraw on new messages or pairing
 
     chat?.let { peer ->
@@ -98,7 +122,8 @@ fun Home(cookie: Shape, devices: Collection<Device>, status: String, shared: Lis
                         Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Badge(cookie, Icons.Rounded.Wifi, 180, spin = true)
                             Text(Peers.name, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineMedium)
-                            Text("Ready to receive. Keep the app open.")
+                            Text("Ready to receive")
+                            FilledTonalButton({ linked = emptyList() }, Modifier.padding(top = 12.dp)) { Text("Receive via link") }
                         }
                     }
                     item { Text("Chats", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleSmall) }
@@ -116,6 +141,7 @@ fun Home(cookie: Shape, devices: Collection<Device>, status: String, shared: Lis
                                 FilledTonalButton({ choose.launch(type.split(",").toTypedArray()) }) { Text(label) }
                             }
                         }
+                        if (picked.isNotEmpty()) FilledTonalButton({ linked = picked }) { Text("Share by link") }
                         if (picked.isNotEmpty()) Text("${picked.size} selected. Tap a paired phone.")
                     }
                     if (devices.isEmpty()) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp)) }
